@@ -8,6 +8,7 @@ from py_arg.abstract_argumentation_classes.defeat import Defeat
 
 # Algorithm 1 from Nofal, Samer, Katie Atkinson, and Paul E. Dunne. "Algorithms for decision problems in argument
 # systems under preferred semantics." Artificial Intelligence 207 (2014): 23-51.
+# Pruning from Algorithm 10 in Nofal, Samer. "Algorithms for argument systems." PhD thesis, Liverpool (2013).
 
 
 class PreferredExtensionLabel(Enum):
@@ -56,14 +57,21 @@ def _recursively_get_preferred_extensions(argumentation_framework: AbstractArgum
                        for preferred_extension in preferred_extensions):
                 preferred_extensions.add(candidate_preferred_extension)
     else:
+        if any(labelling[argument] == PreferredExtensionLabel.MUST_OUT and
+               all(labelling[defeater] != PreferredExtensionLabel.BLANK
+                   for defeater in argumentation_framework.get_incoming_defeat_arguments(argument))
+               for argument in argumentation_framework.arguments):
+            return preferred_extensions
         blank_argument = [argument for argument in argumentation_framework.arguments
                           if labelling[argument] == PreferredExtensionLabel.BLANK][0]
         alternative_labelling = _in_trans(labelling, blank_argument, argumentation_framework)
         preferred_extensions = _recursively_get_preferred_extensions(argumentation_framework, alternative_labelling,
                                                                      preferred_extensions)
-        alternative_labelling = _undec_trans(labelling, blank_argument)
-        preferred_extensions = _recursively_get_preferred_extensions(argumentation_framework, alternative_labelling,
-                                                                     preferred_extensions)
+        if any(labelling[defeater] not in (PreferredExtensionLabel.OUT, PreferredExtensionLabel.MUST_OUT)
+               for defeater in argumentation_framework.get_incoming_defeat_arguments(blank_argument)):
+            alternative_labelling = _undec_trans(labelling, blank_argument)
+            preferred_extensions = _recursively_get_preferred_extensions(argumentation_framework,
+                                                                         alternative_labelling, preferred_extensions)
     return preferred_extensions
 
 
